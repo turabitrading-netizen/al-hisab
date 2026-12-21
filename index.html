@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Al-Hisab | Billing & Ledger</title>
+<style>
+  :root { --primary:#0f766e; --primary-dark:#115e59; --bg:#f1f5f9; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --danger:#dc2626; --warning:#d97706; --success:#16a34a; }
+  * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); padding-bottom:40px; }
+  .rtl { direction:rtl; }
+  header { background:var(--primary); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; }
+  header h1 { margin:0; font-size:1.2rem; display:flex; align-items:center; gap:8px; }
+  .status-badge { font-size:0.7rem; padding:2px 8px; border-radius:99px; background:var(--success); }
+  .status-badge.offline { background:var(--warning); }
+  .header-controls { display:flex; gap:8px; align-items:center; }
+  select,input,textarea,button { padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:0.95rem; }
+  button { cursor:pointer; background:var(--primary); color:#fff; border:none; font-weight:600; }
+  .secondary { background:#e2e8f0; color:var(--text); }
+  .danger { background:var(--danger); color:#fff; }
+  .warning { background:var(--warning); color:#fff; }
+  .success { background:var(--success); color:#fff; }
+  .tabs { display:flex; background:#fff; border-bottom:1px solid var(--border); }
+  .tab { flex:1; text-align:center; padding:12px; cursor:pointer; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; }
+  .tab.active { color:var(--primary); border-bottom-color:var(--primary); }
+  .container { max-width:800px; margin:16px auto; padding:0 12px; }
+  .card { background:var(--card); padding:16px; border-radius:12px; margin-bottom:16px; box-shadow:0 1px 4px rgba(0,0,0,0.06); }
+  .edit-banner { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:12px; display:none; justify-content:space-between; align-items:center; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:10px; }
+  label { font-size:0.8rem; color:var(--muted); display:block; margin-bottom:4px; font-weight:600; }
+  input,select,textarea { width:100%; }
+  .item-row { display:grid; grid-template-columns:2fr 1fr 1fr 1fr auto; gap:6px; margin-bottom:8px; align-items:center; }
+  .total-cell { text-align:right; font-weight:700; font-size:0.9rem; }
+  .summary-box { background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border); margin-top:12px; }
+  .summary-line { display:flex; justify-content:space-between; margin-bottom:6px; }
+  .grand { font-size:1.2rem; font-weight:800; color:var(--primary); border-top:2px dashed var(--border); padding-top:8px; }
+  .pay-toggle { display:flex; gap:10px; margin:12px 0; }
+  .pay-btn { flex:1; padding:10px; border:2px solid var(--border); background:#fff; color:var(--text); border-radius:8px; }
+  .active-cash { border-color:var(--success); background:#dcfce7; color:#166534; }
+  .active-udhar { border-color:var(--danger); background:#fee2e2; color:#991b1b; }
+  .bill-card { border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; background:#fff; }
+  .bill-header { display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:8px; margin-bottom:8px; }
+  .badge { font-size:0.75rem; padding:2px 8px; border-radius:99px; font-weight:700; }
+  .badge-cash { background:#dcfce7; color:#166534; }
+  .badge-udhar { background:#fee2e2; color:#991b1b; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .actions button { padding:6px 10px; font-size:0.8rem; }
+  .audit { font-size:0.75rem; color:var(--muted); background:#f8fafc; padding:6px 8px; border-radius:6px; margin-top:8px; }
+  .hidden { display:none!important; }
+  @media print { header,.tabs,.no-print{display:none!important;} body{background:#fff;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Al-Hisab <span id="netStatus" class="status-badge">Online</span></h1>
+  <div class="header-controls">
+    <select id="langSelect" onchange="changeLang(this.value)">
+      <option value="gu">ગુજરાતી</option><option value="hi">हिंदी</option><option value="en">English</option><option value="ur">اردو</option>
+    </select>
+    <button id="lockBtn" class="secondary" onclick="toggleLock()">🔓</button>
+  </div>
+</header>
+<div class="tabs no-print">
+  <div class="tab active" onclick="switchTab('new')" id="tabNew">નવું બિલ</div>
+  <div class="tab" onclick="switchTab('history')" id="tabHistory">હિસાબ / લેજર</div>
+  <div class="tab" onclick="switchTab('settings')" id="tabSettings">સેટિંગ્સ</div>
+</div>
+<div class="container">
+  <div id="viewNew">
+    <div id="editBanner" class="edit-banner"><span id="editBannerText">બિલ એડિટ મોડ</span><button class="secondary" onclick="cancelEdit()" id="cancelEditBtn">રદ કરો</button></div>
+    <div class="card">
+      <div class="grid-2">
+        <div><label id="lblCustomer">ગ્રાહકનું નામ</label><input type="text" id="custName"></div>
+        <div><label id="lblDate">તારીખ</label><input type="date" id="billDate" onchange="updateDayFromDate()"></div>
+      </div>
+      <div class="grid-2">
+        <div><label id="lblDay">વાર</label><input type="text" id="billDay" readonly></div>
+        <div><label id="lblTime">સમય</label><input type="time" id="billTime"></div>
+      </div>
+      <label id="lblItems">વસ્તુઓ (જથ્થો × કિંમત = ટોટલ)</label>
+      <div id="itemsContainer"></div>
+      <button type="button" class="secondary no-print" onclick="addItemRow()" style="width:100%;" id="btnAddItem">+ વસ્તુ ઉમેરો</button>
+      <div class="summary-box">
+        <div class="summary-line"><span id="lblSubTotal">સબ ટોટલ:</span><span id="subTotalVal">₹0.00</span></div>
+        <div class="summary-line"><span id="lblGST">GST (%):</span><select id="gstRate" onchange="calculateTotals()" style="width:100px;"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></div>
+        <div class="summary-line"><span id="lblGSTAmt">GST રકમ:</span><span id="gstAmtVal">₹0.00</span></div>
+        <div class="summary-line grand"><span id="lblGrandTotal">કુલ ટોટલ:</span><span id="grandTotalVal">₹0.00</span></div>
+      </div>
+      <div class="pay-toggle">
+        <button type="button" id="btnCash" class="pay-btn active-cash" onclick="setPayType('cash')">રોકડ (Cash)</button>
+        <button type="button" id="btnUdhar" class="pay-btn" onclick="setPayType('udhar')">ઉધાર (Udhar)</button>
+      </div>
+      <div><label id="lblNote">નોંધ</label><textarea id="billNote" rows="2"></textarea></div>
+      <div class="actions no-print">
+        <button onclick="saveBill()" style="flex:2;padding:12px;" id="btnSave">બિલ સેવ કરો</button>
+        <button class="secondary" onclick="window.print()" style="flex:1;padding:12px;" id="btnPrint">પ્રિન્ટ / PDF</button>
+      </div>
+    </div>
+  </div>
+  <div id="viewHistory" class="hidden">
+    <div class="card">
+      <div class="grid-3">
+        <div style="text-align:center;"><label id="lblTotalCash">રોકડ ટોટલ</label><div id="sumCash" style="font-weight:800;color:var(--success);">₹0</div></div>
+        <div style="text-align:center;"><label id="lblTotalUdhar">બાકી ઉધાર</label><div id="sumUdhar" style="font-weight:800;color:var(--danger);">₹0</div></div>
+        <div style="text-align:center;"><label id="lblTotalBills">કુલ બિલ</label><div id="sumCount" style="font-weight:800;color:var(--primary);">0</div></div>
+      </div>
+      <input type="text" id="searchInput" placeholder="ગ્રાહકનું નામ શોધો..." oninput="renderHistory()">
+    </div>
+    <div id="historyList"></div>
+  </div>
+  <div id="viewSettings" class="hidden">
+    <div class="card">
+      <label>દુકાનનું નામ</label><input type="text" id="bizName">
+      <label style="margin-top:10px;">માલિક PIN (ડિફોલ્ટ: 1234)</label><input type="password" id="ownerPin">
+      <div style="margin-top:10px;display:flex;align-items:center;gap:8px;"><input type="checkbox" id="pinRequired" style="width:auto;"><label style="margin:0;">એડિટ/ડિલીટ/ચૂકતે માટે PIN</label></div>
+      <button onclick="saveSettings()" style="margin-top:12px;width:100%;">સેટિંગ્સ સેવ કરો</button>
+    </div>
+    <div class="card">
+      <div class="actions">
+        <button onclick="exportJSON()" class="secondary">JSON બેકઅપ</button>
+        <button onclick="exportCSV()" class="secondary">Excel CSV</button>
+        <button onclick="document.getElementById('importFile').click()" class="secondary">રીસ્ટોર</button>
+        <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)">
+      </div>
+      <button onclick="clearAllData()" class="danger" style="width:100%;margin-top:12px;">બધો ડેટા ડિલીટ કરો</button>
+    </div>
+  </div>
+</div>
+<script>
+const i18n = {
+  gu:{dir:'ltr',tabNew:'નવું બિલ',tabHistory:'હિસાબ / લેજર',tabSettings:'સેટિંગ્સ',lblCustomer:'ગ્રાહકનું નામ',lblDate:'તારીખ',lblDay:'વાર',lblTime:'સમય',lblItems:'વસ્તુઓ (જથ્થો × કિંમત = ટોટલ)',btnAddItem:'+ વસ્તુ ઉમેરો',lblSubTotal:'સબ ટોટલ:',lblGST:'GST (%):',lblGSTAmt:'GST રકમ:',lblGrandTotal:'કુલ ટોટલ:',cash:'રોકડ (Cash)',udhar:'ઉધાર (Udhar)',lblNote:'નોંધ',btnSave:'બિલ સેવ કરો',btnUpdate:'અપડેટ કરો',btnPrint:'પ્રિન્ટ / PDF',lblTotalCash:'રોકડ ટોટલ',lblTotalUdhar:'બાકી ઉધાર',lblTotalBills:'કુલ બિલ',days:['રવિવાર','સોમવાર','મંગળવાર','બુધવાર','ગુરુવાર','શુક્રવાર','શનિવાર'],settle:'ઉધાર ચૂકતે',edit:'એડિટ',del:'ડિલીટ',wa:'WhatsApp',pin:'માલિક PIN:'},
+  hi:{dir:'ltr',tabNew:'नया बिल',tabHistory:'हिसाब / लेजर',tabSettings:'सेटिंग्स',lblCustomer:'ग्राहक का नाम',lblDate:'तारीख',lblDay:'वार',lblTime:'समय',lblItems:'सामान',btnAddItem:'+ जोड़ें',lblSubTotal:'सब टोटल:',lblGST:'GST (%):',lblGSTAmt:'GST राशि:',lblGrandTotal:'कुल टोटल:',cash:'नकद',udhar:'उधार',lblNote:'नोट',btnSave:'बिल सेव करें',btnUpdate:'अपडेट करें',btnPrint:'प्रिंट / PDF',lblTotalCash:'नकद',lblTotalUdhar:'उधार',lblTotalBills:'कुल बिल',days:['रविवार','सोमवार','मंगलवार','बुधवार','गुरुवार','शुक्रवार','शनिवार'],settle:'चुकता',edit:'एडिट',del:'डिलीट',wa:'WhatsApp',pin:'PIN:'},
+  en:{dir:'ltr',tabNew:'New Bill',tabHistory:'Ledger',tabSettings:'Settings',lblCustomer:'Customer',lblDate:'Date',lblDay:'Day',lblTime:'Time',lblItems:'Items',btnAddItem:'+ Add Item',lblSubTotal:'Subtotal:',lblGST:'GST (%):',lblGSTAmt:'GST Amt:',lblGrandTotal:'Grand Total:',cash:'Cash',udhar:'Udhar',lblNote:'Note',btnSave:'Save Bill',btnUpdate:'Update Bill',btnPrint:'Print / PDF',lblTotalCash:'Cash',lblTotalUdhar:'Udhar',lblTotalBills:'Bills',days:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],settle:'Mark Paid',edit:'Edit',del:'Delete',wa:'WhatsApp',pin:'PIN:'},
+  ur:{dir:'rtl',tabNew:'نیا بل',tabHistory:'حساب',tabSettings:'سیٹنگز',lblCustomer:'گاہک',lblDate:'تاریخ',lblDay:'دن',lblTime:'وقت',lblItems:'اشیاء',btnAddItem:'+ شامل کریں',lblSubTotal:'سب ٹوٹل:',lblGST:'GST (%):',lblGSTAmt:'GST رقم:',lblGrandTotal:'کل ٹوٹل:',cash:'نقد',udhar:'ادھار',lblNote:'نوٹ',btnSave:'محفوظ کریں',btnUpdate:'اپ ڈیٹ',btnPrint:'پرنٹ',lblTotalCash:'نقد',lblTotalUdhar:'ادھار',lblTotalBills:'بل',days:['اتوار','پیر','منگل','بدھ','جمعرات','جمعہ','ہفتہ'],settle:'ادا',edit:'ایڈٹ',del:'ڈیلیٹ',wa:'WhatsApp',pin:'PIN:'}
+};
+let lang = localStorage.getItem('alhisab_lang') || 'gu';
+let bills = JSON.parse(localStorage.getItem('alhisab_bills') || '[]');
+let settings = JSON.parse(localStorage.getItem('alhisab_settings') || '{"bizName":"Al-Hisab","pin":"1234","pinReq":true}');
+let isUnlocked = !settings.pinReq, currentPayType = 'cash', editingId = null;
+
+function init(){
+  document.getElementById('langSelect').value=lang;
+  document.getElementById('bizName').value=settings.bizName;
+  document.getElementById('ownerPin').value=settings.pin;
+  document.getElementById('pinRequired').checked=settings.pinReq;
+  changeLang(lang); resetDateTime(); addItemRow(); updateNet(); updateLockUI();
+  window.addEventListener('online',updateNet); window.addEventListener('offline',updateNet);
+}
+function updateNet(){const e=document.getElementById('netStatus');e.textContent=navigator.onLine?'Online':'Offline';e.classList.toggle('offline',!navigator.onLine);}
+function changeLang(l){
+  lang=l; localStorage.setItem('alhisab_lang',l); const t=i18n[l];
+  document.body.classList.toggle('rtl',t.dir==='rtl');
+  for(const k in t){const el=document.getElementById(k);if(el&&typeof t[k]==='string')el.textContent=t[k];}
+  document.getElementById('btnCash').textContent=t.cash; document.getElementById('btnUdhar').textContent=t.udhar;
+  document.getElementById('btnSave').textContent=editingId?t.btnUpdate:t.btnSave;
+  updateDayFromDate(); renderHistory();
+}
+function resetDateTime(){const n=new Date();document.getElementById('billDate').value=n.toISOString().split('T')[0];document.getElementById('billTime').value=n.toTimeString().slice(0,5);updateDayFromDate();}
+function updateDayFromDate(){const v=document.getElementById('billDate').value;if(v)document.getElementById('billDay').value=i18n[lang].days[new Date(v+'T00:00:00').getDay()];}
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['new','history','settings'][i]===tab));
+  ['viewNew','viewHistory','viewSettings'].forEach((id,i)=>document.getElementById(id).classList.toggle('hidden',['new','history','settings'][i]!==tab));
+  if(tab==='history')renderHistory();
+}
+function addItemRow(name='',qty=1,price=''){
+  const r=document.createElement('div'); r.className='item-row';
+  r.innerHTML=`<input class="it-name" placeholder="Item" value="${name}"><input type="number" class="it-qty" value="${qty}" step="any" oninput="calculateTotals()"><input type="number" class="it-price" placeholder="Price" value="${price}" step="any" oninput="calculateTotals()"><div class="total-cell">₹0.00</div><button type="button" class="danger no-print" onclick="this.parentElement.remove();calculateTotals();">×</button>`;
+  document.getElementById('itemsContainer').appendChild(r); calculateTotals();
+}
+function calculateTotals(){
+  let sub=0;
+  document.querySelectorAll('.item-row').forEach(r=>{const t=(parseFloat(r.querySelector('.it-qty').value)||0)*(parseFloat(r.querySelector('.it-price').value)||0);r.querySelector('.total-cell').textContent='₹'+t.toFixed(2);sub+=t;});
+  const gstRate=parseFloat(document.getElementById('gstRate').value)||0, gstAmt=sub*(gstRate/100), grand=sub+gstAmt;
+  document.getElementById('subTotalVal').textContent='₹'+sub.toFixed(2); document.getElementById('gstAmtVal').textContent='₹'+gstAmt.toFixed(2); document.getElementById('grandTotalVal').textContent='₹'+grand.toFixed(2);
+  return {sub,gstRate,gstAmt,grand};
+}
+function setPayType(t){currentPayType=t;document.getElementById('btnCash').className='pay-btn'+(t==='cash'?' active-cash':'');document.getElementById('btnUdhar').className='pay-btn'+(t==='udhar'?' active-udhar':'');}
+function checkOwner(){if(!settings.pinReq||isUnlocked)return true;if(prompt(i18n[lang].pin)===settings.pin){isUnlocked=true;updateLockUI();return true;}alert('Wrong PIN');return false;}
+function toggleLock(){isUnlocked=!isUnlocked;if(isUnlocked&&!checkOwner())isUnlocked=false;updateLockUI();}
+function updateLockUI(){document.getElementById('lockBtn').textContent=isUnlocked?'🔓':'🔒';}
+function saveBill(){
+  const items=[];
+  document.querySelectorAll('.item-row').forEach(r=>{const n=r.querySelector('.it-name').value.trim(),q=parseFloat(r.querySelector('.it-qty').value)||0,p=parseFloat(r.querySelector('.it-price').value)||0;if(n||p>0)items.push({name:n||'-',qty:q,price:p,total:q*p});});
+  if(!items.length)return alert('Add item');
+  const data={id:editingId||Date.now().toString(),custName:document.getElementById('custName').value.trim()||'Customer',date:document.getElementById('billDate').value,day:document.getElementById('billDay').value,time:document.getElementById('billTime').value,items,...calculateTotals(),payType:currentPayType,note:document.getElementById('billNote').value.trim(),editHistory:[]};
+  if(editingId){const i=bills.findIndex(x=>x.id===editingId);if(i>-1){data.editHistory=[...(bills[i].editHistory||[]),'Edited: '+new Date().toLocaleString()];bills[i]=data;}cancelEdit();}
+  else bills.unshift(data);
+  localStorage.setItem('alhisab_bills',JSON.stringify(bills)); alert('Saved!'); clearForm();
+}
+function clearForm(){document.getElementById('custName').value='';document.getElementById('billNote').value='';document.getElementById('gstRate').value='0';document.getElementById('itemsContainer').innerHTML='';setPayType('cash');resetDateTime();addItemRow();}
+function editBill(id){if(!checkOwner())return;const b=bills.find(x=>x.id===id);if(!b)return;editingId=b.id;document.getElementById('editBanner').style.display='flex';document.getElementById('btnSave').textContent=i18n[lang].btnUpdate;['custName','billDate','billDay','billTime','gstRate','billNote'].forEach(k=>{const map={custName:'custName',billDate:'date',billDay:'day',billTime:'time',gstRate:'gstRate',billNote:'note'};document.getElementById(k).value=b[map[k]];});setPayType(b.payType);document.getElementById('itemsContainer').innerHTML='';b.items.forEach(it=>addItemRow(it.name,it.qty,it.price));switchTab('new');}
+function cancelEdit(){editingId=null;document.getElementById('editBanner').style.display='none';document.getElementById('btnSave').textContent=i18n[lang].btnSave;clearForm();}
+function settleUdhar(id){if(!checkOwner())return;const b=bills.find(x=>x.id===id);if(!b)return;b.payType='cash';b.editHistory=[...(b.editHistory||[]),'Settled: '+new Date().toLocaleString()];localStorage.setItem('alhisab_bills',JSON.stringify(bills));renderHistory();}
+function deleteBill(id){if(!checkOwner()||!confirm('Delete?'))return;bills=bills.filter(x=>x.id!==id);localStorage.setItem('alhisab_bills',JSON.stringify(bills));renderHistory();}
+function shareWA(id){const b=bills.find(x=>x.id===id);if(!b)return;let txt=`*${settings.bizName}*\n${b.custName}\n${b.date} (${b.day}) ${b.time}\n`+b.items.map(i=>`${i.name}: ${i.qty}×${i.price}=₹${i.total.toFixed(2)}`).join('\n')+`\nGST (${b.gstRate}%): ₹${b.gstAmt.toFixed(2)}\n*Total: ₹${b.grand.toFixed(2)}* (${b.payType.toUpperCase()})`;window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}
+function renderHistory(){
+  const t=i18n[lang],q=(document.getElementById('searchInput').value||'').toLowerCase(),list=document.getElementById('historyList');list.innerHTML='';
+  let c=0,u=0;
+  bills.forEach(b=>{
+    if(b.payType==='cash')c+=b.grand;else u+=b.grand;
+    if(q&&!b.custName.toLowerCase().includes(q))return;
+    const d=document.createElement('div');d.className='bill-card';
+    d.innerHTML=`<div class="bill-header"><div><strong>${b.custName}</strong><div style="font-size:0.8rem;color:var(--muted);">${b.date} | ${b.day} | ${b.time}</div></div><div style="text-align:right;"><div style="font-weight:800;">₹${b.grand.toFixed(2)}</div><span class="badge ${b.payType==='cash'?'badge-cash':'badge-udhar'}">${b.payType==='cash'?t.cash:t.udhar}</span></div></div><div style="font-size:0.85rem;">${b.items.map(i=>`${i.name} (${i.qty}×${i.price}=₹${i.total.toFixed(2)})`).join(', ')}${b.note?'<br><i>'+b.note+'</i>':''}</div>${b.editHistory&&b.editHistory.length?'<div class="audit">'+b.editHistory.join('<br>')+'</div>':''}<div class="actions">${b.payType==='udhar'?`<button class="success" onclick="settleUdhar('${b.id}')">${t.settle}</button>`:''}<button class="warning" onclick="editBill('${b.id}')">${t.edit}</button><button class="secondary" onclick="shareWA('${b.id}')">${t.wa}</button><button class="danger" onclick="deleteBill('${b.id}')">${t.del}</button></div>`;
+    list.appendChild(d);
+  });
+  document.getElementById('sumCash').textContent='₹'+c.toFixed(2);document.getElementById('sumUdhar').textContent='₹'+u.toFixed(2);document.getElementById('sumCount').textContent=bills.length;
+}
+function saveSettings(){if(!checkOwner())return;settings={bizName:document.getElementById('bizName').value.trim()||'Al-Hisab',pin:document.getElementById('ownerPin').value.trim()||'1234',pinReq:document.getElementById('pinRequired').checked};localStorage.setItem('alhisab_settings',JSON.stringify(settings));alert('Saved!');}
+function exportJSON(){if(!checkOwner())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({settings,bills},null,2)],{type:'application/json'}));a.download='al-hisab-backup.json';a.click();}
+function exportCSV(){if(!checkOwner())return;let csv='Date,Day,Time,Customer,Type,Total,Note\n'+bills.map(b=>`"${b.date}","${b.day}","${b.time}","${b.custName}","${b.payType}",${b.grand},"${b.note||''}"`).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='al-hisab.csv';a.click();}
+function importJSON(e){if(!checkOwner())return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const d=JSON.parse(ev.target.result);if(d.bills){bills=d.bills;localStorage.setItem('alhisab_bills',JSON.stringify(bills));}if(d.settings){settings=d.settings;localStorage.setItem('alhisab_settings',JSON.stringify(settings));}renderHistory();};r.readAsText(f);}
+function clearAllData(){if(!checkOwner()||!confirm('Delete ALL?'))return;bills=[];localStorage.setItem('alhisab_bills','[]');renderHistory();}
+init();
+</script>
+</body>
+</html>
