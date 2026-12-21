@@ -213,6 +213,11 @@ function exportCSV(){if(!checkOwner())return;let csv='Date,Day,Time,Customer,Typ
 function importJSON(e){if(!checkOwner())return;const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const d=JSON.parse(ev.target.result);if(d.bills){bills=d.bills;localStorage.setItem('alhisab_bills',JSON.stringify(bills));}if(d.settings){settings=d.settings;localStorage.setItem('alhisab_settings',JSON.stringify(settings));}renderHistory();};r.readAsText(f);}
 function clearAllData(){if(!checkOwner()||!confirm('Delete ALL?'))return;bills=[];localStorage.setItem('alhisab_bills','[]');renderHistory();}
 init();
+  if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
